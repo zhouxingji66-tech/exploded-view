@@ -225,78 +225,134 @@ def screw(p, r=1, R=I):
         box(v + R[:, 2] * 0.22, [r * 1.32, r * 0.25, 0.04], metal, 0.04, 0.01, R @ rot(0, 0, a))
 
 
+closeups = {}
+
+
 # BEGIN PRODUCT
+def tube(path, r):
+    pts = np.asarray(path, float)
+    tangent = np.gradient(pts, axis=0)
+    tangent /= np.linalg.norm(tangent, axis=1)[:, None]
+    a = np.eye(3)[np.argmin(np.max(abs(tangent), axis=0))]
+    v = np.cross(tangent, a)
+    v /= np.linalg.norm(v, axis=1)[:, None]
+    t = np.linspace(0, 2 * pi, 13)[None, :, None]
+    n = v[:, None, :] * np.cos(t) + np.cross(tangent, v)[:, None, :] * np.sin(t)
+    grid(pts[:, None, :] + r * n, n, metal)
+
+
 def build_product():
-    """Mechanical watch study. The geometry and movement are conceptual."""
-    part("CASE", (0, 0, 0))
-    cylinder((0, 0, 0), 20, 6, metal, 17.2, 0.52)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            box((sx * 10.6, sy * 17.2, -0.2), (3.4, 11, 4.7), metal, 1.45, 0.52, rot(0, 0, sx * sy * 7))
-        cylinder((0, sx * 20.8, -0.6), 0.65, 19, metal, R=side)
-    cylinder((19.8, 0, 0), 1.65, 2.4, metal, R=side)
-    part("CROWN", (14, 0, 0), (75, 0, 0), 0.03)
-    cylinder((22, 0, 0), 2.65, 2.65, knurl, b=0.28, R=side)
-    cylinder((23.4, 0, 0), 1.98, 0.33, metal, R=side)
-    cylinder((18.5, 0, 0), 0.45, 5.3, metal, R=side)
-    part("BEZEL", (0, 0, 39), (0, 0, 48), 0.01)
-    cylinder((0, 0, 3.75), 20.25, 1.62, knurl, 16.75, 0.34)
-    cylinder((0, 0, 4.62), 19.65, 0.24, metal, 16.95, 0.08)
-    for j in range(60):
-        r = rot(0, 0, j * 6)
-        box(r @ [0, 18.16, 4.77], (0.15, 1.12 if j % 5 == 0 else 0.47, 0.08), metal, R=r)
-    part("HANDS", (0, 0, 25), (0, 0, 0), 0.15)
-    for deg, length, w, z in [(58, 10, 0.89, 2.74), (-48, 14, 0.57, 3.04), (155, 15, 0.18, 3.34)]:
-        r = rot(0, 0, deg)
-        box(r @ [0, length / 2 - 1.15, z], (w, length + 2.3, 0.17), metal, w * 0.32, 0.03, r)
-    cylinder((0, 0, 3.1), 1.05, 1.32, metal, 0.26)
-    part("DIAL", (0, 0, 11), (0, 0, 0), 0.29)
-    cylinder((0, 0, 1.82), 17.15, 0.55, metal, 0.8)
-    cylinder((0, 0, 2.14), 16.5, 0.08, metal, 16.3)
-    for j in range(60):
-        r = rot(0, 0, j * 6)
-        major = j % 5 == 0
-        box(
-            r @ [0, 14.9 if major else 15.7, 2.25],
-            (0.62 if major else 0.13, 2.35 if major else 0.8, 0.23),
-            metal,
-            0.06,
-            0.03,
-            r,
-        )
-    for deg, number in [(0, "12"), (90, "3"), (180, "6"), (270, "9")]:
-        engrave(rot(0, 0, -deg) @ [0, 11.55, 2.15], number, 1.65)
-    engrave((0, -7.5, 2.15), "AUTOMATIC", 0.65)
-    part("MOVEMENT", (0, 0, -14), (0, 0, -55), 0.21)
-    cylinder((0, 0, -1.56), 16.85, 0.55, metal, 1.02)
-    for x, y, r, n in [
-        (-6, 4, 6.8, 40),
-        (5.75, 4, 4.85, 28),
-        (1.6, -5, 5.05, 30),
-        (-7, -7, 3.61, 20),
-        (9.5, -6, 2.72, 16),
-    ]:
-        cylinder((x, y, -0.54), r - 0.54, 1.05, metal, r - 1.5)
-        cylinder((x, y, -0.4), 1.08, 1.62, metal, 0.38)
+    for r, width, name, lift in [(94, 3.8, "SPRING BAND", 91), (86, 5.5, "HEAD PAD", 62)]:
+        part(name, (0, lift, 0), delay=0.07 if r == 94 else 0.21)
+        a = np.linspace(0, pi, 85)
+        z = np.linspace(0, 2 * pi, 37)[None, :]
+        radial = np.stack([np.cos(a), np.sin(a), a * 0], 1)[:, None, :]
+        n = radial * np.cos(z)[:, :, None] + np.sin(z)[:, :, None] * [0, 0, 1]
+        grid([0, 18, 0] + r * radial + n * [width, width, 15], n, metal)
+    for s in (-1, 1):
+        x = s * 93
+        suffix = " L" if s < 0 else " R"
+        part("SLIDER" + suffix, (s * 14, 59, 0), delay=0.18)
+        box((x, 14, 0), (12, 17, 31), metal, 4, 1)
+        for j in range(4):
+            box((x + s * 6, 10 + j * 2.5, 0), (0.45, 0.55, 15), metal)
+        for d in (-1, 1):
+            end = suffix + ("F" if d > 0 else "B")
+            part("RAIL" + end, (s * 9, 42, d * 15), delay=0.28)
+            cylinder((x, 0, d * 9), 2.4, 20, metal, R=top)
+            cylinder((x, 8, d * 9), 3, 2, metal, R=top)
+        part("YOKE" + suffix, (s * 6, 17, 0), delay=0.34)
+        box((x, -9, 0), (14, 7, 27), metal, 2)
+        tube([[x, -52 + 43 * sin(t), 43 * cos(t)] for t in np.linspace(0, pi, 60)], 3)
+        for d in (-1, 1):
+            end = suffix + ("F" if d > 0 else "B")
+            part("PIVOT" + end, (s * 8, 15, d * 19), delay=0.12)
+            cylinder((x, -52, d * 42), 5, 9, metal, 2, R=side)
+            part("PIN" + end, (s * 27, 15, d * 23), (0, 0, 0), 0.03)
+            cylinder((x, -52, d * 42), 1.7, 10, metal, R=side)
+            screw((x + s * 4.5, -52, d * 42), 2, rot(s * 90))
+
+        def layer(name, station, delay, twist=0):
+            part(name + suffix, (s * station, -42, 0), (0, s * twist, 0), delay)
+
+        def ring(pos, r, depth, hole=0, mat=metal):
+            cylinder((s * pos, -52, 0), r, depth, mat, hole, R=side, N=96)
+
+        layer("EAR PAD", -38, 0.12)
+        profile = [(30 + 10 * cos(t), 12 * sin(t), cos(t), sin(t)) for t in np.linspace(0, 2 * pi, 42)]
+        lathe((s * 65, -52, 0), profile, metal, side, 120)
+        layer("LOCK RING", -20, 0.22, 25)
+        ring(77.5, 38, 1, 33)
         for j in range(6):
-            m = rot(0, 0, j * 60)
-            box([x, y, -0.54] + m @ [0, (r - 0.4) * 0.5, 0], (0.36, r - 1.55, 0.62), metal, R=m)
-        for j in range(n):
-            m = rot(0, 0, 360 * j / n)
-            box([x, y, -0.54] + m @ [0, r - 0.34, 0], (0.41, 0.72, 0.84), metal, 0.07, 0.02, m)
-    part("ROTOR", (0, 0, -29), (0, 0, -130), 0.11)
-    cylinder((0, 0, -2.23), 16.6, 0.76, metal, 14.65)
-    cylinder((0, 0, -2.23), 2.2, 1, metal, 1)
-    for deg in (-44, 0, 44):
-        m = rot(0, 0, deg)
-        box(m @ [0, -8.5, -2.23], (1.74, 13, 0.65), metal, 0.32, 0.12, m)
-    part("CASE BACK", (0, 0, -45), (0, 0, 54))
-    cylinder((0, 0, -3.74), 19.3, 1.36, metal, 13, 0.3)
-    cylinder((0, 0, -4.47), 18.21, 0.16, metal, 17.84)
-    for j in range(8):
-        p = rot(0, 0, j * 45) @ [0, 16, -4.6]
-        screw(p, 0.67, back)
-    return "AUTOMATIC", ("DIAL", "CROWN", "MOVEMENT"), "~43.8 mm"
+            R = side @ rot(0, 0, 60 * j)
+            box([s * 77.5, -52, 0] + R @ [0, 38, 0], (7, 3, 1), metal, 0.4, 0.1, R)
+        layer("BAFFLE", -3, 0.29)
+        ring(79, 40, 2, 23)
+        for j in range(18):
+            R = side @ rot(0, 0, j * 20)
+            box([s * 78, -52, 0] + R @ [0, 31, 0], (2, 9, 0.6), metal, 0.6, 0.12, R)
+        layer("SUSPENSION", 13, 0.32)
+        ring(80.6, 24, 1, 20)
+        layer("DIAPHRAGM", 31, 0.37)
+        p = [(12 * sin(t), -2 * cos(t), sin(t), -cos(t)) for t in np.linspace(0, pi / 2, 20)]
+        p.extend([(20, 0.7, 0, -1), (21, 0.7, 0, -1)])
+        lathe((s * 81, -52, 0), p, metal, rot(s * 90), 96)
+        for r in (13, 15, 17, 19):
+            ring(81 + (r - 12) * 0.0875, r, 0.14, r - 0.22)
+        layer("VOICE COIL", 49, 0.41)
+        ring(83, 12, 4, 11.5)
+        for j in range(9):
+            ring(81.3 + 0.4 * j, 12.4, 0.28, 12)
+        layer("POLE PLATE", 64, 0.39)
+        ring(83, 22, 1.5, 13)
+        layer("MAGNET", 80, 0.35)
+        ring(85.5, 21, 3.5, 13)
+        layer("BACK IRON", 96, 0.31)
+        ring(88, 22, 1.5)
+        ring(85, 11, 5)
+        layer("BASKET", 115, 0.26, 32)
+        ring(84, 31, 8, 29)
+        ring(89, 30, 1, 25)
+        for j in range(12):
+            R = side @ rot(0, 0, 30 * j)
+            box([s * 89, -52, 0] + R @ [0, 23, 0], (3, 11, 1), metal, 0.4, 0.1, R)
+        layer("DAMPER", 134, 0.2)
+        ring(90, 32, 1, 7)
+        layer("HOUSING", 157, 0.14)
+        ring(96, 39, 16, 34)
+        ring(103, 35, 2, 31)
+        for j in range(4):
+            R = side @ rot(0, 0, j * 90 + 45)
+            pos = R @ [0, 36, 0]
+            part(
+                "BOLT" + str(j + 1) + suffix,
+                (s * 172, -42 + pos[1] * 0.7, pos[2] * 0.7),
+                (0, 180 * s, 0),
+                0.03,
+            )
+            screw([s * 104, -52, 0] + pos, 1.75, rot(s * 90))
+            cylinder([s * 101, -52, 0] + pos, 1, 6, metal, R=side)
+        layer("BEZEL", 192, 0.08)
+        ring(105, 36, 2, 32, knurl)
+        layer("GRILLE", 218, 0)
+        ring(107, 32, 3, 29)
+        for z in range(-28, 29, 3):
+            box((s * 107, -52, z), (1.5, 2 * np.sqrt(29**2 - z**2), 0.9), metal, 0.3, 0.1)
+    global closeups
+    labels = [p[0] for p in parts]
+    closeups = {
+        k: labels.index(name)
+        for k, name in [
+            (16, "LOCK RING R"),
+            (22, "DIAPHRAGM R"),
+            (30, "BASKET R"),
+            (35, "PIVOT RF"),
+            (63, "SLIDER L"),
+            (64, "BASKET L"),
+            (65, "BAFFLE R"),
+        ]
+    }
+    return "OVER EAR", ("BAFFLE L", "GRILLE R", "VOICE COIL R"), None
 
 
 # END PRODUCT
@@ -647,15 +703,15 @@ def build():
 # 12–17.67 秒在同一条轨迹上从局部拉远，随后进入高速环绕。
 track = np.array(
     [
-        [12, 18, 29, 32, 2.85],
-        [12.5, 51, 13, 8, 2.22],
-        [13.05, 79, 18, -5, 1.18],
-        [13.54, 72, 18, -3, 1.0],
-        [14.92, 58, 12, 2, 1.03],
-        [16.25, 46, 8, 6, 1.04],
-        [16.78, 38, 6, 8, 1.01],
-        [17, 20, 9, 12, 1],
-        [17.33, -36, 28, 5, 1],
+        [12, 59, 29, 32, 2.85],
+        [12.5, 40, 13, 8, 2.22],
+        [13.05, 24, 18, -5, 1.18],
+        [13.54, 19, 18, -3, 1.0],
+        [14.92, 10, 12, 2, 1.03],
+        [16.25, 2, 8, 6, 1.04],
+        [16.78, -9, 6, 8, 1.01],
+        [17, -16, 9, 12, 1],
+        [17.33, -42, 28, 5, 1],
         [53 / 3, -76, 12, -9, 1],
     ]
 )
@@ -720,11 +776,11 @@ def shot(t):
             65: 1,
             66: 1,
         }[k]
-        detail = features[slot]
+        detail = closeups.get(k, features[slot])
         yaw, pitch, roll = (-1 if k % 2 else 1) * (-62 + 112 * v), 24 - 37 * v, 36 - 84 * v
         zoom = (1.04 + 0.62 * v) if k % 2 else (1.72 - 0.65 * v)
         if k == 23:
-            yaw, pitch, roll, zoom = 4, 4, 90 * v, 1.04
+            yaw, pitch, roll, zoom = 58, 12, 90 * v, 1.04
     return k, u, yaw, pitch, roll, a, zoom, detail
 
 
@@ -790,7 +846,7 @@ def annotate(k, u, a, detail):
     if k == 39:
         alpha = window(u, 0.055, 0.91, 0.12)
         indexmark("02", "ASSEMBLY", alpha)
-        for i, (x, y) in zip(features, [(130, 202), (1525, 227), (1446, 924)]):
+        for i, (x, y) in zip(features, [(130, 244), (1525, 227), (810, 1000)]):
             # 标注锚点在部件的局部坐标中，随三维运动投影。
             anchor = project(centers[i], i)
             near = x if anchor[0] < x else x + 258
