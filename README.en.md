@@ -2,9 +2,9 @@
 
 **Turn a product name and model number into an editable 3D line animation.**　[中文](README.md)
 
-[![Watch the 45-second film featuring headphones, a controller, a four-cylinder engine, a running shoe and a mechanical watch.](examples/film-cover.png)](examples/exploded-view-45s.mp4)
+[![Silent 45-second preview featuring headphones, a controller, a four-cylinder engine, a running shoe and a mechanical watch.](examples/film-45s.webp)](https://github.com/zhouxingji66-tech/exploded-view/raw/refs/tags/v1.2.0/examples/exploded-view-45s.mp4)
 
-**[Watch the 45-second film](examples/exploded-view-45s.mp4)** · [Download the 1080p master](https://github.com/zhouxingji66-tech/exploded-view/releases/download/v1.2.0/exploded-view-45s-1080p.mp4) · [Get the latest skill](https://github.com/zhouxingji66-tech/exploded-view/releases/latest/download/exploded-view.zip)
+**[Download the 45-second film with sound](https://github.com/zhouxingji66-tech/exploded-view/raw/refs/tags/v1.2.0/examples/exploded-view-45s.mp4)** · [Download the 1080p master](https://github.com/zhouxingji66-tech/exploded-view/releases/download/v1.2.0/exploded-view-45s-1080p.mp4) · [Get the latest skill](https://github.com/zhouxingji66-tech/exploded-view/releases/latest/download/exploded-view.zip)
 
 Follow a voice coil, a crankshaft and a watch gear as five products come apart. The promotional film uses conceptual models with English narration and Chinese subtitles. The skill ships with the headphone example.
 

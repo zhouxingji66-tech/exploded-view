@@ -2,9 +2,9 @@
 
 **输入名称和型号，生成一支可以自己改的三维线稿拆解动画。**　[English](README.en.md)
 
-[![播放 45 秒宣传片，耳机、游戏手柄、发动机、跑鞋和机械表依次拆开](examples/film-cover.png)](examples/exploded-view-45s.mp4)
+[![45 秒无声预览，耳机、游戏手柄、发动机、跑鞋和机械表依次拆开](examples/film-45s.webp)](https://github.com/zhouxingji66-tech/exploded-view/raw/refs/tags/v1.2.0/examples/exploded-view-45s.mp4)
 
-**[观看 45 秒宣传片](examples/exploded-view-45s.mp4)**　·　[下载高清原片](https://github.com/zhouxingji66-tech/exploded-view/releases/download/v1.2.0/exploded-view-45s-1080p.mp4)　·　[下载最新版 Skill](https://github.com/zhouxingji66-tech/exploded-view/releases/latest/download/exploded-view.zip)
+**[下载有声宣传片 · 45 秒](https://github.com/zhouxingji66-tech/exploded-view/raw/refs/tags/v1.2.0/examples/exploded-view-45s.mp4)**　·　[下载高清原片 · 1080p](https://github.com/zhouxingji66-tech/exploded-view/releases/download/v1.2.0/exploded-view-45s-1080p.mp4)　·　[下载最新版 Skill](https://github.com/zhouxingji66-tech/exploded-view/releases/latest/download/exploded-view.zip)
 
 从一副耳机的音圈，到一枚机械表的齿轮，镜头跟着零件分离、转动，再回到原位。宣传片用五款概念模型演示从查资料到导出动画的过程，配英文旁白和中文字幕。压缩包内置头戴式耳机示例。
 
