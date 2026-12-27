@@ -3,3 +3,4 @@ __pycache__/
 .venv/
 film-1080p.mp4
 frames.png
+film-1080p-*.mp4

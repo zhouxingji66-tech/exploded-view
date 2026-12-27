@@ -13,8 +13,8 @@
 运行时输入完整署名，回车跳过。也可直接指定，例如 uv run film.py --credit "林川"。
 未指定署名且没有交互式终端时，默认不署名。
 本文件不需要其他素材或项目文件。需要 OpenGL 3.3，Linux 无桌面环境需支持 EGL。
-默认输出到脚本所在目录 film-1080p.mp4。运行时会临时生成音轨，结束后自动清理。
-30 s / 1920 × 1080 / 60 fps / stereo. Conceptual dimensions, not a service drawing.
+默认输出到脚本所在目录 film-1080p-时长s-语言.mp4。运行时会临时生成音轨，结束后自动清理。
+30 / 45 / 60 s · --duration 45 --lang zh 或 --lang en · 1920 × 1080 / 60 fps / stereo. Conceptual dimensions, not a service drawing.
 """
 
 import argparse
@@ -34,9 +34,23 @@ from scipy.io import wavfile
 
 W, H, FPS = 1920, 1080, 60
 RW, RH = 2560, 1440
-MORPH_START, CREDIT_START, FRAME_COUNT = 1630, 1710, 1800
+DEFAULT_DURATION = 30
+DEFAULT_LANG = "zh"
+
+
+def configure(seconds, lang):
+    global DURATION, LANG, SCALE, FRAME_COUNT, CREDIT_START, MORPH_START, OUTPUT
+    if seconds not in (30, 45, 60) or lang not in ("zh", "en"):
+        raise ValueError("Use 30, 45 or 60 seconds and zh or en.")
+    DURATION, LANG, SCALE = seconds, lang, seconds / 30
+    FRAME_COUNT = seconds * FPS
+    MORPH_START, CREDIT_START = round(1630 * SCALE), round(1710 * SCALE)
+    OUTPUT = Path(__file__).resolve().with_name(f"film-1080p-{seconds}s-{lang}.mp4")
+
+
+configure(DEFAULT_DURATION, DEFAULT_LANG)
 CREDIT = None  # None 表示运行时询问。填入字符串可预设署名，空字符串关闭署名。
-OUTPUT = Path(__file__).resolve().with_name("film-1080p.mp4")
+
 
 
 # 同一套系统字体用于三维铭文和画面标注。
@@ -229,6 +243,37 @@ closeups = {}
 
 
 # BEGIN PRODUCT
+# Chinese name, English name, Chinese function, English function.
+PRODUCT_NAME = ("头戴式耳机", "Over-ear headphones")
+NOTES = {
+    "HEAD PAD": ("头梁软垫", "Head cushion", "分散头顶压力", "Spreads the load across the head"),
+    "YOKE L": ("左耳罩支架", "Left yoke", "支撑耳罩并允许转动", "Supports the cup as it pivots"),
+    "MAGNET L": ("左侧永磁体", "Left magnet", "为音圈提供稳定磁场", "Creates the field for the coil"),
+    "BAFFLE L": ("左侧障板", "Left baffle", "隔开振膜前后的声波", "Separates front and rear waves"),
+    "SPRING BAND": ("弹性头梁", "Spring band", "提供夹持力，让耳罩贴合", "Keeps the earcups in place"),
+    "SLIDER R": ("右侧伸缩滑块", "Right slider", "调节耳罩佩戴高度", "Adjusts the height of the cup"),
+    "GRILLE R": ("右侧网罩", "Right grille", "防护内部组件并允许通气", "Protects the driver and vents air"),
+    "VOICE COIL R": ("右侧音圈", "Right voice coil", "在磁场中受力，带动振膜", "Drives the diaphragm in the field"),
+    "LOCK RING R": ("右侧卡环", "Right lock ring", "将耳垫固定在障板上", "Secures the ear pad to the baffle"),
+    "DIAPHRAGM R": ("右侧振膜", "Right diaphragm", "推动空气产生声波", "Moves air to produce sound"),
+    "BASKET R": ("右侧单元支架", "Right driver frame", "定位振膜和磁路组件", "Aligns the diaphragm and magnet"),
+    "PIVOT RF": ("右侧转轴", "Right pivot", "允许耳罩随头部轮廓倾斜", "Lets the cup tilt to fit the head"),
+    "SLIDER L": ("左侧伸缩滑块", "Left slider", "调节耳罩佩戴高度", "Adjusts the height of the cup"),
+    "BASKET L": ("左侧单元支架", "Left driver frame", "定位振膜和磁路组件", "Aligns the diaphragm and magnet"),
+    "BAFFLE R": ("右侧障板", "Right baffle", "隔开振膜前后的声波", "Separates front and rear waves"),
+}
+# Part, local target, text x, rule y, side. Use None only for solid parts.
+CALLOUTS = [
+    ("HEAD PAD", (-53, 86, 0), 84, 224, "left"),
+    ("YOKE L", (-93, -9, 0), 84, 393, "left"),
+    ("MAGNET L", (-85, -35, 0), 84, 560, "left"),
+    ("BAFFLE L", (-79, -83, 0), 340, 982, "left"),
+    ("SPRING BAND", (54, 95, 0), 1836, 202, "right"),
+    ("SLIDER R", None, 1836, 375, "right"),
+    ("GRILLE R", (107, -29, 0), 1836, 546, "right"),
+    ("VOICE COIL R", (83, -64, 0), 1570, 982, "right"),
+]
+
 def tube(path, r):
     pts = np.asarray(path, float)
     tangent = np.gradient(pts, axis=0)
@@ -592,6 +637,7 @@ def setup():
 
 info = sk.ImageInfo.Make(RW, RH, sk.ColorType.kRGBA_8888_ColorType, sk.AlphaType.kOpaque_AlphaType)
 eng = sans
+chinese = sk.FontMgr.RefDefault().matchFamilyStyleCharacter("", sk.FontStyle.Normal(), ["zh-CN"], ord("件")) or sans
 ink = 0x101A22
 slate = 0x364550
 red = 0xF54B19
@@ -672,12 +718,24 @@ def leader(anchor, corner, end, a):
     target(*anchor, a)
 
 
+def note(key):
+    zh, en, cn_func, en_func = NOTES[key]
+    return (zh, cn_func) if LANG == "zh" else (en, en_func)
+
+
+def label(text_value, x, y, size, width, a, align=0, color=ink):
+    face = chinese if LANG == "zh" else sans
+    if LANG == "zh" and not face.unicharToGlyph(ord("件")):
+        raise ValueError("请安装简体中文字体，如 Noto Sans CJK SC，或选择 --lang en")
+    measured = sk.Font(face, size).measureText(text_value)
+    text(text_value, x, y, size * min(1, width / max(1, measured)), face, color, a, 0, align)
+
+
 def indexmark(n, name, a):
-    # A short optical registration mark, kept outside the drawing.
     x, y = 81, 78
     line((x, y - 8), (x + 18, y - 8), red, a, 2.2)
-    text(n, x + 32, y, 19, mono, ink, a, 1.0)
-    text(name, x + 95, y, 18, mono, slate, a, 2.2)
+    text(n, x + 32, y, 22, mono, ink, a, 1.0)
+    label(name, x + 95, y, 27, 680, a)
 
 
 def build():
@@ -754,6 +812,7 @@ def shot(t):
         yaw, pitch, roll = (-76 if k in (53, 79) else 80) * (1 - q) + 24 * q, 12 + 3 * q, -9 * (1 - q)
     elif k in (36, 39, 51):
         yaw, pitch, roll, zoom = glide(t)
+        zoom *= 1 - 0.10 * window(t, 12.5, 17.5, 0.60)
         a = 1
     elif k == 77:
         a = 1
@@ -829,7 +888,7 @@ def annotate(k, u, a, detail):
     alpha = window(u, -0.025, 1, 0.15)
     if k == 4:
         alpha = window(u, 0.41, 1, 0.14)
-        indexmark("01", title, alpha)
+        indexmark("01", PRODUCT_NAME[LANG == "en"], alpha)
         if measure:
             xy = project(bounds.reshape(-1, 3))
             left, right = xy[:, 0].min(), xy[:, 0].max()
@@ -842,16 +901,24 @@ def annotate(k, u, a, detail):
                     line((x - 5, y + 5), (x + 5, y - 5), ink, alpha, 1.8)
                 text(measure, mid, y + 8, 23, mono, ink, alpha, 1, 0.5)
     if detail is not None:
-        indexmark("%02d" % (detail + 1), parts[detail][0], alpha)
+        heading, meaning = note(parts[detail][0])
+        indexmark("%02d" % (detail + 1), heading, alpha)
+        label(meaning, 176, 123, 25, 550, alpha, color=slate)
     if k == 39:
-        alpha = window(u, 0.055, 0.91, 0.12)
-        indexmark("02", "ASSEMBLY", alpha)
-        for i, (x, y) in zip(features, [(130, 244), (1525, 227), (810, 1000)]):
-            # 标注锚点在部件的局部坐标中，随三维运动投影。
-            anchor = project(centers[i], i)
-            near = x if anchor[0] < x else x + 258
-            leader(anchor, (near, y), (2 * x + 258 - near, y), alpha)
-            text(parts[i][0], x + 8, y - 16, 21, mono, ink, alpha, 1.4)
+        alpha = window(u, 0.04, 0.94, 0.1)
+        indexmark("02", "分解示意" if LANG == "zh" else "Exploded view", alpha)
+        ids = {part[0]: i for i, part in enumerate(parts)}
+        for key, point, x, y, side in CALLOUTS:
+            i = ids[key]
+            anchor = project(centers[i] if point is None else point, i)
+            right = side == "right"
+            end = x + (-385 if right else 385)
+            line_y = y - 36 if y >= 900 else y + 56
+            leader(anchor, (end, line_y), (x, line_y), alpha)
+            heading, meaning = note(key)
+            baseline = y + 4 if y >= 900 else y - 15
+            label(heading, x, baseline, 34, 380, alpha, int(right))
+            label(meaning, x, baseline + 42, 28, 380, alpha, int(right), slate)
     if k in (6, 13, 18, 28, 32, 53, 57, 71, 75, 79):
         for i in features:
             p = project(centers[i])
@@ -868,7 +935,7 @@ def annotate(k, u, a, detail):
 
 def frame(n):
     global canvas
-    t = n / FPS
+    t = n / (FPS * SCALE)
     k, u, a, detail, eye = layout(t)
     main["view"].write(proj.T.astype("f").tobytes())
     main["eye"] = tuple(eye)
@@ -900,7 +967,7 @@ def soundtrack(wav_path):
     sr = 48000
     rng = np.random.default_rng(6900)
     tau = 2 * np.pi
-    song = np.zeros((sr * 30, 2))
+    song = np.zeros((sr * DURATION, 2))
 
     def clock(sec):
         return np.arange(round(sr * sec)) / sr
@@ -911,7 +978,7 @@ def soundtrack(wav_path):
         return s / s.std()
 
     def add(start, x, pan=0):
-        i = round(start * sr)
+        i = round(start * sr * SCALE)
         n = min(len(x), len(song) - i)
         p = (np.asarray(pan) + 1) * tau / 8
         song[i : i + n, 0] += (x * np.cos(p))[:n]
@@ -943,16 +1010,16 @@ def soundtrack(wav_path):
         add(at + 0.084, hit * power * 0.25, -pan)
 
     def sweep(at, duration, power, direction=1):
-        t = clock(duration)
-        u = t / duration
+        t = clock(duration * SCALE)
+        u = t / (duration * SCALE)
         env = np.sin(u * np.pi) ** 2
         s = noise(t, 100, 650) * 0.65 + noise(t, 2100, 9700) * 0.12
-        s += 0.16 * np.sin(tau * (327 * t + duration * 134 * u * u))
+        s += 0.16 * np.sin(tau * (327 * t + duration * SCALE * 134 * u * u))
         add(at, env * power * s, (u - 0.5) * direction * 1.83)
 
     def motor(at, duration, hz, power, pan):
-        t = clock(duration)
-        u = t / duration
+        t = clock(duration * SCALE)
+        u = t / (duration * SCALE)
         env = np.sin(u * np.pi) ** 0.76
         freq = hz * (0.75 + 0.45 * env)
         phase = tau * np.cumsum(freq) / sr
@@ -1039,7 +1106,7 @@ def soundtrack(wav_path):
         (25.3, 123.47),
         (28.5, 110),
     ]:
-        t = clock(min(3.6, 30 - at))
+        t = clock(min(3.6, 30 - at) * SCALE)
         env = np.minimum(t / 0.08, 1) * np.minimum((t[-1] - t) / 0.62, 1)
         for pan in [-0.62, 0.62]:
             add(
@@ -1069,7 +1136,7 @@ def soundtrack(wav_path):
     sweep(16.18, 1.03, 0.073, -1)
 
     # 快门合拢、字形展开、定格。
-    start, end = MORPH_START / FPS, CREDIT_START / FPS
+    start, end = MORPH_START / (FPS * SCALE), CREDIT_START / (FPS * SCALE)
     sweep(start, 0.68, 0.055, -1)
     lock(start + 0.6, 0.155)
     sweep(start + 0.6, 0.66, 0.035)
@@ -1082,23 +1149,40 @@ def soundtrack(wav_path):
         ir = noise(t, 530, 7400) * np.exp(-t * 7.5) * (1 - np.exp(-t / 0.024))
         ir = ir / np.linalg.norm(ir)
         song[:, channel] += 0.20 * signal.fftconvolve(song[:, channel], ir)[: len(song)]
-    t = clock(30)
-    song *= np.minimum(1, np.minimum(t / 0.008, (30 - t) / 0.42))[:, None]
+    t = clock(DURATION)
+    song *= np.minimum(1, np.minimum(t / 0.008, (DURATION - t) / 0.42))[:, None]
     song = np.tanh(song * 1.88)
     song *= 0.82 / np.abs(song).max()
-    assert np.isfinite(song).all() and song.shape == (1440000, 2)
+    assert np.isfinite(song).all() and song.shape == (sr * DURATION, 2)
     wavfile.write(str(wav_path), sr, np.int16(song * 32767))
 
 
 def choose_credit():
-    parser = argparse.ArgumentParser(description="渲染 30 秒拆解短片")
+    parser = argparse.ArgumentParser(description="渲染三维线稿拆解短片")
+    parser.add_argument("--duration", type=int, choices=(30, 45, 60), help="总时长（秒）")
+    parser.add_argument("--lang", choices=("zh", "en"), help="标注语言，zh 中文，en 英文")
     parser.add_argument("--credit", default=CREDIT, help="完整片尾文字，传空字符串可关闭署名")
-    name = parser.parse_args().credit
-    if name is None and sys.stdin is not None and sys.stdin.isatty():
+    args = parser.parse_args()
+    name = args.credit
+    if sys.stdin is not None and sys.stdin.isatty():
         try:
-            name = input("输入片尾署名，直接回车不署名 > ")
+            if args.duration is None:
+                while True:
+                    answer = input(f"时长 30 / 45 / 60 秒，回车选 {DEFAULT_DURATION} > ").strip()
+                    if answer in ("", "30", "45", "60"):
+                        args.duration = int(answer or DEFAULT_DURATION)
+                        break
+            if args.lang is None:
+                while True:
+                    answer = input(f"标注语言 zh 中文 / en English，回车选 {DEFAULT_LANG} > ").strip().lower()
+                    if answer in ("", "zh", "en"):
+                        args.lang = answer or DEFAULT_LANG
+                        break
+            if name is None:
+                name = input("输入片尾署名，直接回车不署名 > ")
         except EOFError:
-            name = ""
+            pass
+    configure(args.duration or DEFAULT_DURATION, args.lang or DEFAULT_LANG)
     return (name or "").strip()
 
 
@@ -1161,8 +1245,8 @@ def outro(last, letters):
     for i in range(duration + 1):
         t = i / duration
         img.fill(255)
-        if i <= 36:
-            gap = round(RH * 0.37 * (1 - ease(i, 0, 36)))
+        if i <= 36 * SCALE:
+            gap = round(RH * 0.37 * (1 - ease(i, 0, 36 * SCALE)))
             edge = RH // 2 - gap
             if edge > prev:
                 np.minimum(upper, last[prev:edge].min(axis=0), out=upper)
@@ -1173,7 +1257,7 @@ def outro(last, letters):
             img[RH - edge] = lower
         # 两道快门边线在中心交会，再作为字母的顶线和基线分开。
         height = ease(t, 0.46, 0.72)
-        dist = gap * H / RH if i <= 36 else height * cap
+        dist = gap * H / RH if i <= 36 * SCALE else height * cap
         guide = ease(t, 0, 0.06) * (1 - ease(t, 0.48, 0.78))
         d = (half + 54 + max(0, W * 0.30 - half) * (1 - ease(t, 0.28, 0.56))) * ease(t, 0, 0.19)
         for sign in (-1, 1):
@@ -1182,8 +1266,8 @@ def outro(last, letters):
             for side in (-1, 1):
                 x = cx + side * d
                 line((x - side * 22 * guide, y), (x, y), red, guide, 1.7)
-                line((x, y), (x, y + sign * (11 if i > 36 else -11)), red, guide, 1.2)
-        if i > 36:
+                line((x, y), (x, y + sign * (11 if i > 36 * SCALE else -11)), red, guide, 1.2)
+        if i > 36 * SCALE:
             for glyph, delay in zip(letters, delays):
                 fill = ease(t, 0.66 + 0.12 * delay, 0.89 + 0.11 * delay)
                 shape = sk.Path()
